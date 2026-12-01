@@ -1,99 +1,448 @@
-const main=document.querySelector('main')!, notice=document.querySelector('aside')!;
-let prefs=readPrefs(), page='home', selected='', lastHome='', lastSetting='', noticeTimer=0;
-let discovered:Entry[]=[], present=new Set<string>(), report='Checking registered shortcuts…', scanGeneration=0;
-const wallNames=['Plain','Dusk','Forest'];
-function message(s:string){notice.textContent=s;notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=window.setTimeout(()=>notice.hidden=true,6500);}
-function save(){try{localStorage.setItem(prefKey,JSON.stringify(prefs));}catch{message('Storage unavailable. Changes apply for this session.');}}
-function entries(){
- const map=new Map<string,Entry>();
- for(const e of [...catalog,...discovered,...prefs.registry])map.set(e.key,e);
- const order=Array.from(new Set([...prefs.order,...map.keys()]));
- return order.map(k=>map.get(k)).filter((e):e is Entry=>!!e);
+const main = document.querySelector("main")!,
+  notice = document.querySelector("aside")!;
+let prefs = readPrefs(),
+  page = "home",
+  selected = "",
+  lastHome = "",
+  lastSetting = "",
+  noticeTimer = 0;
+let discovered: Entry[] = [],
+  present = new Set<string>(),
+  report = "Checking registered shortcuts…",
+  scanGeneration = 0;
+const wallNames = ["Plain", "Dusk", "Forest"];
+function message(s: string) {
+  notice.textContent = s;
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => (notice.hidden = true), 6500);
 }
-function el<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,text=''){const n=document.createElement(tag);n.textContent=text;parent.appendChild(n);return n;}
-function btn(parent:HTMLElement,label:string,key:string,action:()=>void){const b=el('button',parent,label);b.dataset.key=key;b.onclick=action;return b;}
-function focusables(){return Array.from(main.querySelectorAll<HTMLElement>('button,input'));}
-function focusKey(key:string){const nodes=focusables();(nodes.find(n=>n.dataset.key===key)||nodes[0])?.focus();}
-function rerender(){render((document.activeElement as HTMLElement)?.dataset.key||'');}
-function clock(){const d=new Date();document.getElementById('time')!.textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});document.getElementById('date')!.textContent=d.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});document.querySelector<HTMLElement>('.clock')!.hidden=!prefs.clock;}
-function openPage(p:string,key=''){page=p;render(key);}
-function back(){if(page==='home'){if('PalmServiceBridge' in window)webOS.platformBack();else message('You are on the home screen.');}
- else if(page==='edit'||page==='new')openPage('manage',selected);else if(page==='manage'||page==='info'||page==='reset')openPage('settings',lastSetting);else openPage('home',lastHome);}
-async function launch(e:Entry){
- if(!e.id){message('Set the application ID in Settings → Manage shortcuts.');return;}
- if(e.key==='adfree'){message('Opening the installed YouTube variant. Both editions share this ID.');}
- try{await service('launch',{id:e.id});}catch(err){message('Could not open '+e.name+'. '+String(err instanceof Error?err.message:err));}
+function save() {
+  try {
+    localStorage.setItem(prefKey, JSON.stringify(prefs));
+  } catch {
+    message("Storage unavailable. Changes apply for this session.");
+  }
 }
-async function scan(){
- const generation=++scanGeneration;
- let mode='Registered shortcuts',found:Entry[]=[],seen=new Set<string>(),fails=0;
- if('PalmServiceBridge' in window){
- try{const r=await service('listApps',{});if(Array.isArray(r.apps)){mode='TV app list';for(const a of r.apps){
- if(!a.id||!a.title||a.visible===false||a.id==='com.cleanos.launcher')continue;
- seen.add(a.id);const named=catalog.find(e=>!e.id && e.name.toLowerCase()===a.title.toLowerCase());
- if(!catalog.some(e=>e.id===a.id))found.push({key:named?.key||a.id,name:a.title,id:a.id,mark:named?.mark||a.title.slice(0,2)});}}}catch{mode='Manual registry (TV app list unavailable)';}
- await Promise.all(Array.from(new Set([...catalog,...prefs.registry].map(e=>e.id).filter(Boolean))).map(async id=>{
- try{if((await service('getAppLoadStatus',{appId:id})).exist)seen.add(id);}catch{fails++;}}));
- }else mode='Desktop preview';
- if(generation!==scanGeneration)return;
- discovered=found;present=seen;report=mode+' · '+seen.size+' confirmed IDs'+(fails?' · '+fails+' status checks unavailable':'');
- if(page==='home'||page==='info')rerender();
+function entries() {
+  const map = new Map<string, Entry>();
+  for (const e of [...catalog, ...discovered, ...prefs.registry])
+    map.set(e.key, e);
+  const order = Array.from(new Set([...prefs.order, ...map.keys()]));
+  return order.map((k) => map.get(k)).filter((e): e is Entry => !!e);
 }
-function shelf(title:string,items:Entry[],hero=false){
- el(hero?'h1':'h2',main,title);if(!items.length){el('small',main,hero?'Choose favorites in Settings.':'No visible apps confirmed by the TV.');return;}
- const grid=el('div',main);grid.className='grid'+(hero?' hero':'');
- for(const e of items){const key=title+e.key;const b=btn(grid,'',key,()=>{lastHome=key;launch(e);});b.className='tile';b.dataset.brand=e.key;el('span',b,e.mark).className='mark';el('span',b,e.name);}
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  parent: HTMLElement,
+  text = "",
+) {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  parent.appendChild(n);
+  return n;
 }
-function render(key=''){
- main.textContent='';document.body.className=(prefs.light?'light ':'')+['','dusk','forest'][prefs.wall];clock();
- const list=entries();
- if(page==='home'){
- const bar=el('div',main);bar.className='title';el('span',bar);btn(bar,'⚙  Settings','settings',()=>{lastHome='settings';openPage('settings','theme');}).className='settings';
- const visible=list.filter(e=>!prefs.hidden.includes(e.key));
- shelf('Favorites',visible.filter(e=>prefs.favorites.includes(e.key)),true);
- shelf('Installed apps',visible.filter(e=>!e.input && present.has(e.id)));
- shelf('Inputs',visible.filter(e=>e.input));focusKey(key||lastHome||('Favorites'+prefs.favorites[0]));return;
- }
- btn(main,'‹  Back','back',back);
- if(page==='settings'){
- el('h1',main,'Settings');const c=el('div',main);c.className='controls';
- function option(label:string,id:string,fn:()=>void){btn(c,label,id,()=>{lastSetting=id;fn();});}
- option('Theme · '+(prefs.light?'Light':'Dark'),'theme',()=>{prefs.light=!prefs.light;save();rerender();});
- option('Wallpaper · '+wallNames[prefs.wall],'wall',()=>{prefs.wall=(prefs.wall+1)%3;save();rerender();});
- option('Clock · '+(prefs.clock?'On':'Off'),'clock',()=>{prefs.clock=!prefs.clock;save();rerender();});
- option('Manage shortcuts','manage',()=>openPage('manage'));option('Device & diagnostics','info',()=>openPage('info'));option('Restore defaults','reset',()=>openPage('reset'));
- }else if(page==='manage'){
- el('h1',main,'Manage shortcuts');btn(main,'+ Add shortcut','add',()=>{selected='add';openPage('new','name');});
- const grid=el('div',main);grid.className='grid';for(const e of list)btn(grid,e.name+(prefs.hidden.includes(e.key)?' · Hidden':''),e.key,()=>{selected=e.key;openPage('edit','favorite');});
- }else if(page==='edit'||page==='new'){
- const e=list.find(e=>e.key===selected);el('h1',main,e?.name||'Add shortcut');const c=el('div',main);c.className='controls';
- if(e){btn(c,'Favorite · '+(prefs.favorites.includes(e.key)?'On':'Off'),'favorite',()=>{prefs.favorites=toggle(prefs.favorites,e.key);save();rerender();});
- btn(c,prefs.hidden.includes(e.key)?'Hidden · Show':'Visible · Hide','hide',()=>{prefs.hidden=toggle(prefs.hidden,e.key);save();rerender();});
- for(const dir of [-1,1])btn(c,dir<0?'Move earlier':'Move later','move'+dir,()=>{const i=list.indexOf(e),j=i+dir;if(!list[j])return;[list[i],list[j]]=[list[j],list[i]];prefs.order=list.map(a=>a.key);save();rerender();});
- el('p',main,'Position '+(list.indexOf(e)+1)+' of '+list.length);
- }
- const form=el('div',main);form.className='controls';
- function field(label:string,value:string,k:string){const node=el('input',form);node.dataset.key=k;node.placeholder=label;node.setAttribute('aria-label',label);node.value=value;return node;}
- const name=field('Shortcut name',e?.name||'','name'),id=field('webOS application ID',e?.id||'','id');
- btn(form,'Save shortcut','save',()=>{const appId=id.value.trim(),title=name.value.trim();
- if(!title||!/^[-a-zA-Z0-9._]+$/.test(appId)||appId==='com.cleanos.launcher'){message('Enter a name and a valid target application ID.');return;}
- const next:Entry={key:e?.key||'custom-'+Date.now(),name:title,id:appId,mark:e?.mark||title.slice(0,2),input:e?.input};prefs.registry=prefs.registry.filter(a=>a.key!==next.key).concat(next);save();openPage('manage',next.key);scan();});
- if(e?.key==='adfree')el('p',main,'YouTube and YouTube AdFree share an application ID. Enable this shortcut only if you installed the AdFree edition.');
- }else if(page==='info'){
- el('h1',main,'Device & diagnostics');el('p',main,'Deployment target · LG 43UP7550PTZ · SDK 6.6.0 · Firmware 03.60.96');el('p',main,report);el('p',main,innerWidth+' × '+innerHeight+' · '+navigator.userAgent);btn(main,'Refresh app status','refresh',()=>{message('Checking apps…');scan();});
- }else{el('h1',main,'Restore default configuration?');el('p',main,'This clears your CleanOS shortcut edits, favorites and appearance settings.');btn(main,'Restore defaults','confirm',()=>{prefs=defaults();save();openPage('settings','reset');scan();});}
- focusKey(key);
+function btn(
+  parent: HTMLElement,
+  label: string,
+  key: string,
+  action: () => void,
+) {
+  const b = el("button", parent, label);
+  b.dataset.key = key;
+  b.onclick = action;
+  return b;
 }
-document.addEventListener('focusin',e=>{const n=e.target as HTMLElement;if(!main.contains(n))return;n.scrollIntoView({block:'nearest',inline:'nearest'});if(page==='home')lastHome=n.dataset.key||'';});
-main.addEventListener('mouseover',e=>{const b=(e.target as HTMLElement).closest('button');if(b&&b!==document.activeElement)b.focus();});
-document.addEventListener('keydown',ev=>{
- const active=document.activeElement as HTMLElement;
- if(ev.keyCode===461||ev.key==='Escape'||(ev.key==='Backspace'&&active.tagName!=='INPUT')){ev.preventDefault();back();return;}
- if(active.tagName==='INPUT'&&(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))return;
- const dirs:Record<string,number[]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
- const d=dirs[ev.key];if(d){ev.preventDefault();nearest(active.getBoundingClientRect(),focusables(),d[0],d[1])?.focus();}
- if(ev.key==='Enter'&&active.tagName==='INPUT'){ev.preventDefault();const nodes=focusables();nodes[nodes.indexOf(active)+1]?.focus();}
+function focusables() {
+  return Array.from(main.querySelectorAll<HTMLElement>("button,input"));
+}
+function focusKey(key: string) {
+  const nodes = focusables();
+  (nodes.find((n) => n.dataset.key === key) || nodes[0])?.focus();
+}
+function rerender() {
+  render((document.activeElement as HTMLElement)?.dataset.key || "");
+}
+function clock() {
+  const d = new Date();
+  document.getElementById("time")!.textContent = d.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  document.getElementById("date")!.textContent = d.toLocaleDateString([], {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
+  document.querySelector<HTMLElement>(".clock")!.hidden = !prefs.clock;
+}
+function openPage(p: string, key = "") {
+  page = p;
+  render(key);
+}
+function back() {
+  if (page === "home") {
+    if ("PalmServiceBridge" in window) webOS.platformBack();
+    else message("You are on the home screen.");
+  } else if (page === "edit" || page === "new") openPage("manage", selected);
+  else if (page === "manage" || page === "info" || page === "reset")
+    openPage("settings", lastSetting);
+  else openPage("home", lastHome);
+}
+async function launch(e: Entry) {
+  if (!e.id) {
+    message("Set the application ID in Settings → Manage shortcuts.");
+    return;
+  }
+  if (e.key === "adfree") {
+    message(
+      "Opening the installed YouTube variant. Both editions share this ID.",
+    );
+  }
+  try {
+    await service("launch", { id: e.id });
+  } catch (err) {
+    const reason = String(err instanceof Error ? err.message : err);
+    message(
+      "Could not open " +
+        e.name +
+        ". " +
+        (/not exist|not found/i.test(reason)
+          ? "Check that it is installed and its shortcut ID is correct."
+          : reason),
+    );
+  }
+}
+async function scan() {
+  const generation = ++scanGeneration;
+  let mode = "Registered shortcuts",
+    found: Entry[] = [],
+    seen = new Set<string>(),
+    fails = 0;
+  if ("PalmServiceBridge" in window) {
+    try {
+      const r = await service("listApps", {});
+      if (Array.isArray(r.apps)) {
+        mode = "TV app list";
+        for (const a of r.apps) {
+          if (
+            !a.id ||
+            !a.title ||
+            a.visible === false ||
+            a.id === "com.cleanos.launcher"
+          )
+            continue;
+          seen.add(a.id);
+          const named = catalog.find(
+            (e) => !e.id && e.name.toLowerCase() === a.title.toLowerCase(),
+          );
+          if (!catalog.some((e) => e.id === a.id))
+            found.push({
+              key: named?.key || a.id,
+              name: a.title,
+              id: a.id,
+              mark: named?.mark || a.title.slice(0, 2),
+            });
+        }
+      }
+    } catch {
+      mode = "Manual registry (TV app list unavailable)";
+    }
+    await Promise.all(
+      Array.from(
+        new Set(
+          [...catalog, ...prefs.registry].map((e) => e.id).filter(Boolean),
+        ),
+      ).map(async (id) => {
+        try {
+          if ((await service("getAppLoadStatus", { appId: id })).exist)
+            seen.add(id);
+        } catch {
+          fails++;
+        }
+      }),
+    );
+  } else mode = "Desktop preview";
+  if (generation !== scanGeneration) return;
+  discovered = found;
+  present = seen;
+  report =
+    mode +
+    " · " +
+    seen.size +
+    " confirmed IDs" +
+    (fails ? " · " + fails + " status checks unavailable" : "");
+  if (page === "home" || page === "info") rerender();
+}
+function shelf(title: string, items: Entry[], hero = false) {
+  el(hero ? "h1" : "h2", main, title);
+  if (!items.length) {
+    el(
+      "small",
+      main,
+      hero
+        ? "Choose favorites in Settings."
+        : "No visible apps confirmed by the TV.",
+    );
+    return;
+  }
+  const grid = el("div", main);
+  grid.className = "grid" + (hero ? " hero" : "");
+  for (const e of items) {
+    const key = title + e.key;
+    const b = btn(grid, "", key, () => {
+      lastHome = key;
+      launch(e);
+    });
+    b.className = "tile";
+    b.dataset.brand = e.key;
+    el("span", b, e.mark).className = "mark";
+    el("span", b, e.name);
+  }
+}
+function render(key = "") {
+  main.textContent = "";
+  document.body.className =
+    (prefs.light ? "light " : "") + ["", "dusk", "forest"][prefs.wall];
+  clock();
+  const list = entries();
+  if (page === "home") {
+    const bar = el("div", main);
+    bar.className = "title";
+    el("span", bar);
+    btn(bar, "⚙  Settings", "settings", () => {
+      lastHome = "settings";
+      openPage("settings", "theme");
+    }).className = "settings";
+    const visible = list.filter((e) => !prefs.hidden.includes(e.key));
+    shelf(
+      "Favorites",
+      visible.filter((e) => prefs.favorites.includes(e.key)),
+      true,
+    );
+    shelf(
+      "Installed apps",
+      visible.filter((e) => !e.input && present.has(e.id)),
+    );
+    shelf(
+      "Inputs",
+      visible.filter((e) => e.input),
+    );
+    focusKey(key || lastHome || "Favorites" + prefs.favorites[0]);
+    return;
+  }
+  btn(main, "‹  Back", "back", back);
+  if (page === "settings") {
+    el("h1", main, "Settings");
+    const c = el("div", main);
+    c.className = "controls";
+    function option(label: string, id: string, fn: () => void) {
+      btn(c, label, id, () => {
+        lastSetting = id;
+        fn();
+      });
+    }
+    option("Theme · " + (prefs.light ? "Light" : "Dark"), "theme", () => {
+      prefs.light = !prefs.light;
+      save();
+      rerender();
+    });
+    option("Wallpaper · " + wallNames[prefs.wall], "wall", () => {
+      prefs.wall = (prefs.wall + 1) % 3;
+      save();
+      rerender();
+    });
+    option("Clock · " + (prefs.clock ? "On" : "Off"), "clock", () => {
+      prefs.clock = !prefs.clock;
+      save();
+      rerender();
+    });
+    option("Manage shortcuts", "manage", () => openPage("manage"));
+    option("Device & diagnostics", "info", () => openPage("info"));
+    option("Restore defaults", "reset", () => openPage("reset"));
+  } else if (page === "manage") {
+    el("h1", main, "Manage shortcuts");
+    btn(main, "+ Add shortcut", "add", () => {
+      selected = "add";
+      openPage("new", "name");
+    });
+    const grid = el("div", main);
+    grid.className = "grid";
+    for (const e of list)
+      btn(
+        grid,
+        e.name + (prefs.hidden.includes(e.key) ? " · Hidden" : ""),
+        e.key,
+        () => {
+          selected = e.key;
+          openPage("edit", "favorite");
+        },
+      );
+  } else if (page === "edit" || page === "new") {
+    const e = list.find((e) => e.key === selected);
+    el("h1", main, e?.name || "Add shortcut");
+    const c = el("div", main);
+    c.className = "controls";
+    if (e) {
+      btn(
+        c,
+        "Favorite · " + (prefs.favorites.includes(e.key) ? "On" : "Off"),
+        "favorite",
+        () => {
+          prefs.favorites = toggle(prefs.favorites, e.key);
+          save();
+          rerender();
+        },
+      );
+      btn(
+        c,
+        prefs.hidden.includes(e.key) ? "Hidden · Show" : "Visible · Hide",
+        "hide",
+        () => {
+          prefs.hidden = toggle(prefs.hidden, e.key);
+          save();
+          rerender();
+        },
+      );
+      for (const dir of [-1, 1])
+        btn(c, dir < 0 ? "Move earlier" : "Move later", "move" + dir, () => {
+          const i = list.indexOf(e),
+            j = i + dir;
+          if (!list[j]) return;
+          [list[i], list[j]] = [list[j], list[i]];
+          prefs.order = list.map((a) => a.key);
+          save();
+          rerender();
+        });
+      el("p", main, "Position " + (list.indexOf(e) + 1) + " of " + list.length);
+    }
+    const form = el("div", main);
+    form.className = "controls fields";
+    function field(label: string, value: string, k: string) {
+      const node = el("input", form);
+      node.dataset.key = k;
+      node.placeholder = label;
+      node.setAttribute("aria-label", label);
+      node.value = value;
+      return node;
+    }
+    const name = field("Shortcut name", e?.name || "", "name"),
+      id = field("webOS application ID", e?.id || "", "id");
+    btn(form, "Save shortcut", "save", () => {
+      const appId = id.value.trim(),
+        title = name.value.trim();
+      if (
+        !title ||
+        !/^[-a-zA-Z0-9._]+$/.test(appId) ||
+        appId === "com.cleanos.launcher"
+      ) {
+        message("Enter a name and a valid target application ID.");
+        return;
+      }
+      const next: Entry = {
+        key: e?.key || "custom-" + Date.now(),
+        name: title,
+        id: appId,
+        mark: e?.mark || title.slice(0, 2),
+        input: e?.input,
+      };
+      prefs.registry = prefs.registry
+        .filter((a) => a.key !== next.key)
+        .concat(next);
+      save();
+      openPage("manage", next.key);
+      scan();
+    });
+    if (e?.key === "adfree")
+      el(
+        "p",
+        main,
+        "YouTube and YouTube AdFree share an application ID. Enable this shortcut only if you installed the AdFree edition.",
+      );
+  } else if (page === "info") {
+    el("h1", main, "Device & diagnostics");
+    el(
+      "p",
+      main,
+      "Deployment target · LG 43UP7550PTZ · SDK 6.6.0 · Firmware 03.60.96",
+    );
+    el("p", main, report);
+    el(
+      "p",
+      main,
+      innerWidth + " × " + innerHeight + " · " + navigator.userAgent,
+    );
+    btn(main, "Refresh app status", "refresh", () => {
+      message("Checking apps…");
+      scan();
+    });
+  } else {
+    el("h1", main, "Restore default configuration?");
+    el(
+      "p",
+      main,
+      "This clears your CleanOS shortcut edits, favorites and appearance settings.",
+    );
+    btn(main, "Restore defaults", "confirm", () => {
+      prefs = defaults();
+      save();
+      openPage("settings", "reset");
+      scan();
+    });
+  }
+  focusKey(key);
+}
+document.addEventListener("focusin", (e) => {
+  const n = e.target as HTMLElement;
+  if (!main.contains(n)) return;
+  n.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (page === "home") lastHome = n.dataset.key || "";
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();if(page==='home')focusKey(lastHome);}});
-document.addEventListener('webOSRelaunch',()=>{if(page==='home')focusKey(lastHome);});
-render();scan();setInterval(clock,15000);
+let pointerX = -1,
+  pointerY = -1;
+main.addEventListener("mousemove", (e) => {
+  if (e.clientX === pointerX && e.clientY === pointerY) return;
+  pointerX = e.clientX;
+  pointerY = e.clientY;
+  const b = (e.target as HTMLElement).closest("button");
+  if (b && b !== document.activeElement) b.focus();
+});
+document.addEventListener("keydown", (ev) => {
+  const active = document.activeElement as HTMLElement;
+  if (
+    ev.keyCode === 461 ||
+    ev.key === "Escape" ||
+    (ev.key === "Backspace" && active.tagName !== "INPUT")
+  ) {
+    ev.preventDefault();
+    back();
+    return;
+  }
+  if (
+    active.tagName === "INPUT" &&
+    (ev.key === "ArrowLeft" || ev.key === "ArrowRight")
+  )
+    return;
+  const dirs: Record<string, number[]> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
+  const d = dirs[ev.key];
+  if (d) {
+    ev.preventDefault();
+    nearest(active.getBoundingClientRect(), focusables(), d[0], d[1])?.focus();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    clock();
+    if (page === "home") focusKey(lastHome);
+  }
+});
+document.addEventListener("webOSRelaunch", () => {
+  if (page === "home") focusKey(lastHome);
+});
+render();
+scan();
+setInterval(clock, 15000);
