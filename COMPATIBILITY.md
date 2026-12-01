@@ -31,3 +31,7 @@ Upstream release v0.5.3 explicitly targets Chrome 79 for webOS 6. Its installati
 ## Home button
 
 Home Chooser requires root and a root-enabled Homebrew Channel. Its documented webOS 4–12 range includes this generation. Upstream provides no exact qualification for 43UP7550PTZ, 03.60.96 and HE_DTV_W21A_AFADATAA in its requirements. Developer Mode alone does not meet them. The non-root deployment uses LG Quick Access. [Home Chooser requirements](https://github.com/webosbrew/home-chooser#requirements)
+
+## Third-party apps
+
+This webOS 6 TV accepts compatible webOS TV IPKs through Developer Mode. Android APKs need an Android runtime. Brave publishes desktop and mobile builds and offers no webOS TV package. For a compatible custom IPK, install it with `ares-install -d LGTV path-to-package.ipk`, then enter the publisher's app ID under Manage shortcuts. [LG deployment guide](https://webostv.developer.lge.com/develop/tools/webos-tv-cli-dev-guide) · [Brave downloads](https://brave.com/download/)

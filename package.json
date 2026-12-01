@@ -4,16 +4,17 @@
     "typescript": "5.9.3"
   },
   "name": "cleanos-launcher",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "npm run build && node scripts/dev.mjs",
-    "build": "tsc && node -e \"require('node:fs').cpSync('public','dist',{recursive:true})\"",
+    "build": "tsc && node scripts/build-assets.mjs",
     "test": "npm run build && node --test scripts/test.mjs",
     "package": "npm run build && ares-package dist",
-    "install:tv": "ares-install -d LGTV com.cleanos.launcher_1.0.1_all.ipk",
+    "install:tv": "ares-install -d LGTV com.cleanos.launcher_1.1.0_all.ipk",
     "launch:tv": "ares-launch -d LGTV com.cleanos.launcher",
     "inspect:tv": "ares-inspect -d LGTV --app com.cleanos.launcher",
-    "uninstall:tv": "ares-install -d LGTV -r com.cleanos.launcher"
+    "uninstall:tv": "ares-install -d LGTV -r com.cleanos.launcher",
+    "wallpaper:tv": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/wallpaper.ps1"
   }
 }

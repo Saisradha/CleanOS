@@ -2,4 +2,5 @@ node_modules/
 dist/
 *.ipk
 .test-profile/
+.local-wallpaper/
 

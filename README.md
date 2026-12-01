@@ -10,3 +10,15 @@ The application ships as a standalone webOS IPK built from vanilla TypeScript, C
 - [Device, shortcut IDs and upstream compatibility](COMPATIBILITY.md)
 - [Recovery and removal](RECOVERY.md)
 - [Verification record](DEVELOPMENT_PROGRESS.md)
+
+## Wallpaper
+
+Choose **Settings → Wallpaper** with the remote. Horizon is an original layered mountain landscape. Dusk, Forest and Plain are also available.
+
+To apply a personal photo, run the following from this project on the Windows PC connected to LGTV, substituting your file path.
+
+```powershell
+npm run wallpaper:tv -- "C:\Pictures\photo.jpg"
+```
+
+The command rotates and resizes a JPG or PNG, packages a local copy into CleanOS, installs it and launches the dashboard. A newly imported image becomes active automatically. Select **My photo** to return to it later. The local photo and generated IPK are ignored by Git. A personalized IPK contains the image.

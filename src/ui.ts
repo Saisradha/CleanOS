@@ -10,7 +10,16 @@ let discovered: Entry[] = [],
   present = new Set<string>(),
   report = "Checking registered shortcuts…",
   scanGeneration = 0;
-const wallNames = ["Plain", "Dusk", "Forest"];
+declare interface Window { personalWallpaper?: string }
+const wallNames = ["Plain", "Dusk", "Forest", "Horizon", "My photo"];
+const wallClasses = ["", "dusk", "forest", "horizon", "personal"];
+if (window.personalWallpaper && prefs.photoRevision !== window.personalWallpaper) {
+  prefs.wall = 4;
+  prefs.photoRevision = window.personalWallpaper;
+  save();
+} else if (prefs.wall === 4 && !window.personalWallpaper) {
+  prefs.wall = 3;
+}
 function message(s: string) {
   notice.textContent = s;
   notice.hidden = false;
@@ -84,7 +93,7 @@ function back() {
     if ("PalmServiceBridge" in window) webOS.platformBack();
     else message("You are on the home screen.");
   } else if (page === "edit" || page === "new") openPage("manage", selected);
-  else if (page === "manage" || page === "info" || page === "reset")
+  else if (page === "manage" || page === "info" || page === "reset" || page === "wallpapers")
     openPage("settings", lastSetting);
   else openPage("home", lastHome);
 }
@@ -202,7 +211,8 @@ function shelf(title: string, items: Entry[], hero = false) {
 function render(key = "") {
   main.textContent = "";
   document.body.className =
-    (prefs.light ? "light " : "") + ["", "dusk", "forest"][prefs.wall];
+    (prefs.light ? "light " : "") + wallClasses[prefs.wall];
+  document.body.dataset.page = page;
   clock();
   const list = entries();
   if (page === "home") {
@@ -247,9 +257,7 @@ function render(key = "") {
       rerender();
     });
     option("Wallpaper · " + wallNames[prefs.wall], "wall", () => {
-      prefs.wall = (prefs.wall + 1) % 3;
-      save();
-      rerender();
+      openPage("wallpapers", "wall-" + prefs.wall);
     });
     option("Clock · " + (prefs.clock ? "On" : "Off"), "clock", () => {
       prefs.clock = !prefs.clock;
@@ -259,6 +267,23 @@ function render(key = "") {
     option("Manage shortcuts", "manage", () => openPage("manage"));
     option("Device & diagnostics", "info", () => openPage("info"));
     option("Restore defaults", "reset", () => openPage("reset"));
+  } else if (page === "wallpapers") {
+    el("h1", main, "Wallpaper");
+    const options = el("div", main);
+    options.className = "grid wallpapers";
+    wallNames.forEach((name, i) => {
+      if (i === 4 && !window.personalWallpaper) return;
+      const choice = btn(options, name, "wall-" + i, () => {
+        prefs.wall = i;
+        prefs.photoRevision = window.personalWallpaper;
+        save();
+        openPage("settings", "wall");
+      });
+      choice.className = "swatch " + wallClasses[i];
+      choice.setAttribute("aria-pressed", String(i === prefs.wall));
+    });
+    el("p", main, "To use your own JPG or PNG, run this from the CleanOS folder on your PC.");
+    el("code", main, 'npm run wallpaper:tv -- "C:\\Pictures\\photo.jpg"');
   } else if (page === "manage") {
     el("h1", main, "Manage shortcuts");
     btn(main, "+ Add shortcut", "add", () => {
@@ -384,6 +409,7 @@ function render(key = "") {
     );
     btn(main, "Restore defaults", "confirm", () => {
       prefs = defaults();
+      prefs.photoRevision = window.personalWallpaper;
       save();
       openPage("settings", "reset");
       scan();

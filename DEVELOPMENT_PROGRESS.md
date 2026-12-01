@@ -21,3 +21,7 @@ Under the inspector's offline network emulation, the TV reloaded CleanOS and pop
 Each of the ten installed target tiles issued its launch request during the on-device test. The CLI did not identify the foreground streaming app, and the public foreground query returned permission denied. Those requests establish tile operation only. Live TV also has a recorded successful service response. No playback or account interaction was tested.
 
 The installed 1.0.1 IPK is 18,520 bytes. SHA-256 is `32f368df98ae4f3e6ac12efa6d0d3aa4e98f685dfabc37d049fb1aad9f12dd1f`. Use the inspector URL with the TV test script and `--offline` to repeat the offline reload and input assertions.
+
+## 1.1.0 dashboard and personal wallpapers
+
+Installed and launched the updated dashboard on the LG 43UP7550PTZ. The TV decoded the 1920-pixel Horizon image, saved the selection through the settings UI and rendered it on Home. Verified offline startup, Enter, ArrowRight, LG Back and an inspector pointer click. Desktop acceptance passed. Tested the personal-photo conversion and personalized package asset staging in isolation using a sample JPG. A personal photo supplied by the owner has yet to be deployed.

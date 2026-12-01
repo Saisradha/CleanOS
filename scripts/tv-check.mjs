@@ -46,7 +46,29 @@ async function evaluate(expression) {
 try {
   assert.equal(await evaluate("document.title"), "CleanOS");
   const action = process.argv[3];
-  if (action === "--clock") {
+  if (action === "--horizon") {
+    await evaluate(`(() => {
+      const select = key => document.querySelector('[data-key="' + key + '"]').onclick();
+      select("settings"); select("wall"); select("wall-3"); select("back");
+    })()`);
+    const details = await evaluate(`(async () => {
+      const image = new Image();
+      image.src = "./horizon.jpg";
+      await image.decode();
+      return {width:image.naturalWidth, dashboard:page, saved:readPrefs().wall,
+        background:getComputedStyle(document.body,"::before").backgroundImage};
+    })()`);
+    assert.equal(details.width,1920);
+    assert.equal(details.saved,3);
+    assert.equal(details.dashboard,"home");
+    assert.match(details.background,/horizon\.jpg/);
+    console.log("Horizon decoded, selected and saved on the TV.");
+    if(process.argv[4]){
+      const {writeFile} = await import("node:fs/promises");
+      const shot = await command("Page.captureScreenshot", {format:"jpeg",quality:80});
+      await writeFile(process.argv[4],Buffer.from(shot.data,"base64"));
+    }
+  } else if (action === "--clock") {
     console.log(
       await evaluate(
         "({clock:prefs.clock, saved:localStorage.getItem(prefKey)!==null, visible:!document.querySelector('.clock').hidden})",

@@ -36,6 +36,7 @@ test("offline dashboard, remote navigation, manual registry and persisted prefer
     await key("Enter");
     await key("ArrowRight");
     await key("Enter");
+    await page.getByRole("button", {name:"Dusk",exact:true}).click();
     await page.reload();
     assert.equal(
       await page.locator("body").getAttribute("class"),

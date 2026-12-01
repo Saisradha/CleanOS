@@ -26,6 +26,7 @@ const catalog: Entry[] = [
   input: /^(hdmi|live)/.test(key),
 }));
 interface Prefs {
+  photoRevision?: string;
   light: boolean;
   wall: number;
   clock: boolean;
@@ -36,7 +37,7 @@ interface Prefs {
 }
 const defaults = (): Prefs => ({
   light: false,
-  wall: 0,
+  wall: 3,
   clock: true,
   favorites: ["youtube", "netflix", "prime", "hotstar"],
   hidden: ["adfree"],
@@ -50,7 +51,8 @@ function readPrefs(): Prefs {
     const p = JSON.parse(localStorage.getItem(prefKey) || "{}");
     for (const k of ["light", "clock"] as const)
       if (typeof p[k] === "boolean") d[k] = p[k];
-    if ([0, 1, 2].includes(p.wall)) d.wall = p.wall;
+    if ([0, 1, 2, 3, 4].includes(p.wall)) d.wall = p.wall;
+    if (typeof p.photoRevision === "string") d.photoRevision = p.photoRevision;
     for (const k of ["favorites", "hidden", "order"] as const)
       if (Array.isArray(p[k]))
         d[k] = p[k].filter((v: unknown) => typeof v === "string");
