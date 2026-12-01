@@ -85,6 +85,19 @@ function clock() {
   document.querySelector<HTMLElement>(".clock")!.hidden = !prefs.clock;
 }
 function openPage(p: string, key = "") {
+  if (p === "settings" && page === "home") {
+    service("launch", {
+      id: "com.palm.app.settings"
+    }).catch((err) => {
+      message(
+        "Unable to open LG Settings. " +
+        String(err instanceof Error ? err.message : err)
+      );
+    });
+
+    return;
+  }
+
   page = p;
   render(key);
 }
@@ -216,27 +229,60 @@ function render(key = "") {
   clock();
   const list = entries();
   if (page === "home") {
-    const bar = el("div", main);
-    bar.className = "title";
-    el("span", bar);
-    btn(bar, "⚙  Settings", "settings", () => {
-      lastHome = "settings";
-      openPage("settings", "theme");
-    }).className = "settings";
-    const visible = list.filter((e) => !prefs.hidden.includes(e.key));
-    shelf(
-      "Favorites",
-      visible.filter((e) => prefs.favorites.includes(e.key)),
-      true,
-    );
-    shelf(
-      "Installed apps",
-      visible.filter((e) => !e.input && present.has(e.id)),
-    );
-    shelf(
-      "Inputs",
-      visible.filter((e) => e.input),
-    );
+    const visible = list.filter(e => !prefs.hidden.includes(e.key));
+    const favorites = visible.filter(e => !e.input && prefs.favorites.includes(e.key));
+    const apps = favorites.concat(visible.filter(e => !e.input && present.has(e.id) && !favorites.includes(e)));
+    const stage = el("div", main); stage.className = "apple-stage";
+    const left = el("div", stage); left.className = "apple-stack";
+    const inputs = visible.filter(e => e.input);
+    function utility(parent: HTMLElement, label: string, detail: string, id: string, action: () => void) {
+      const b = btn(parent, "", id, action); b.className = "apple-glass apple-utility";
+      el("small", b, label); el("strong", b, detail); return b;
+    }
+    const live = inputs.find(e => e.key === "live");
+    if (live) utility(left, "WATCH", "Live TV", "Inputs" + live.key, () => launch(live));
+    utility(left, "CINEMA", "Next wallpaper", "wall-next", () => {
+      const w = (window as any).CleanOSWallpapers;
+      if (w) w.next(); else openPage("wallpapers");
+    });
+
+    const brandLogos: Record<string,string> = {"youtube":"./logos/youtube.svg","netflix":"./logos/netflix.svg","prime":"./logos/prime.svg","hotstar":"./logos/hotstar.jpg","sony":"./logos/sony.png","zee":"./logos/zee.svg","store":"./logos/store.svg","spotify":"./logos/spotify.svg","adfree":"./logos/youtube.svg"};
+    function renderBrandLogo(node: HTMLElement, e: Entry) {
+      node.textContent = appMark(e);
+      node.classList.remove("has-brand-logo");
+      const src = brandLogos[e.key];
+      if (!src) return;
+      const image = document.createElement("img");
+      image.className = "brand-art"; image.alt = "";
+      image.onload = () => { if(image.parentNode === node) node.classList.add("has-brand-logo"); };
+      image.onerror = () => { if(image.parentNode === node) {node.textContent = appMark(e);node.classList.remove("has-brand-logo");} };
+      node.textContent = ""; node.appendChild(image); image.src = src;
+    }
+    let featured = apps[0];
+    const showcase = btn(stage, "", "showcase", () => { if (featured) launch(featured); });
+    showcase.className = "apple-glass apple-showcase";
+    const tag = el("small", showcase, "YOUR ENTERTAINMENT");
+    const logo = el("span", showcase); logo.className = "apple-logo";
+    const name = el("strong", showcase);
+    el("small", showcase, "Press OK to open");
+    function feature(e: Entry) {
+      featured = e; showcase.dataset.brand = e.key;
+      renderBrandLogo(logo, e); name.textContent = e.name;
+    }
+    function appMark(e: Entry) { return e.key === "youtube" || e.key === "adfree" ? "\u25B6" : e.key === "spotify" ? "\u266B" : e.key === "hotstar" ? "\u2726" : e.mark; }
+    if (featured) feature(featured); else { name.textContent = "Choose your apps"; showcase.disabled = true; }
+    const right = el("div", stage); right.className = "apple-stack";
+    utility(right, "PREFERENCES", "Settings", "settings", () => { lastHome = "settings"; openPage("settings", "theme"); });
+    const hdmi = inputs.find(e => e.key === "hdmi1");
+    if (hdmi) utility(right, "INPUT", "HDMI 1", "Inputshdmi1", () => launch(hdmi));
+    const dock = el("div", main); dock.className = "apple-dock apple-glass";
+    for (const e of apps.concat(inputs.filter(e => e.key !== "live" && e.key !== "hdmi1"))) {
+      const k = (e.input ? "Inputs" : "Favorites") + e.key;
+      const b = btn(dock, "", k, () => { lastHome = k; launch(e); });
+      b.className = "apple-app"; b.dataset.brand = e.key;
+      renderBrandLogo(el("span", b), e); el("small", b, e.name);
+      b.addEventListener("focus", () => feature(e));
+    }
     focusKey(key || lastHome || "Favorites" + prefs.favorites[0]);
     return;
   }
