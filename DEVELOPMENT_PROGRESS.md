@@ -11,3 +11,13 @@
 - Final IPK SHA-256: `3dfd674763c70afda3e1a51550bad95b455e749359a012e97434fae8808d8811`.
 
 Run `npm test` to repeat the desktop check. With the app inspector open, run `node scripts/tv-check.mjs ws://localhost:PORT/devtools/page/TARGET` using the exact target it printed. Adding `--interaction` exercises focus, a missing application and Live TV, which takes the foreground. Relaunch CleanOS after this check.
+
+## Follow-up verification on LGTV, version 1.0.1
+
+An app-level clock change persisted across a CLI-confirmed close and fresh launch. The observed clock visibility matched the saved value, and the original clock setting was restored.
+
+Under the inspector's offline network emulation, the TV reloaded CleanOS and populated the installed-app shelf. An injected Enter initially failed to activate Settings. Version 1.0.1 explicitly activates focused buttons on Enter and suppresses repeat activation. The desktop suite passed. On the installed 1.0.1 package, the TV passed assertions for opening Settings, moving right, returning with webOS Back code 461, restoring focus and opening Settings with an inspector pointer click. Network emulation was cleared after the test. The physical handset and a power cycle remain unverified.
+
+Each of the ten installed target tiles issued its launch request during the on-device test. The CLI did not identify the foreground streaming app, and the public foreground query returned permission denied. Those requests establish tile operation only. Live TV also has a recorded successful service response. No playback or account interaction was tested.
+
+The installed 1.0.1 IPK is 18,520 bytes. SHA-256 is `32f368df98ae4f3e6ac12efa6d0d3aa4e98f685dfabc37d049fb1aad9f12dd1f`. Use the inspector URL with the TV test script and `--offline` to repeat the offline reload and input assertions.

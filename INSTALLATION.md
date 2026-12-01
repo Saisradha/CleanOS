@@ -12,7 +12,7 @@ npm run launch:tv
 npm run inspect:tv
 ```
 
-The package script compiles ES2017 JavaScript, copies local assets to dist and runs `ares-package dist`. The install script selects `com.cleanos.launcher_1.0.0_all.ipk`. The inspector prints a local URL and stays open until Ctrl+C. For a desktop preview, run `npm run dev` and open the printed loopback address. After editing source, rebuild and refresh.
+The package script compiles ES2017 JavaScript, copies local assets to dist and runs `ares-package dist`. The install script selects `com.cleanos.launcher_1.0.1_all.ipk`. The inspector prints a local URL and stays open until Ctrl+C. For a desktop preview, run `npm run dev` and open the printed loopback address. After editing source, rebuild and refresh.
 
 ## Assign a remote shortcut
 

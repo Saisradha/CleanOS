@@ -409,6 +409,17 @@ main.addEventListener("mousemove", (e) => {
 document.addEventListener("keydown", (ev) => {
   const active = document.activeElement as HTMLElement;
   if (
+    (ev.key === "Enter" || ev.keyCode === 13) &&
+    active instanceof HTMLButtonElement
+  ) {
+    ev.preventDefault();
+    if (!ev.repeat)
+      active.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
+    return;
+  }
+  if (
     ev.keyCode === 461 ||
     ev.key === "Escape" ||
     (ev.key === "Backspace" && active.tagName !== "INPUT")

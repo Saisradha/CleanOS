@@ -45,43 +45,138 @@ async function evaluate(expression) {
 }
 try {
   assert.equal(await evaluate("document.title"), "CleanOS");
-  console.log(
-    await evaluate(
-      "({agent:navigator.userAgent,viewport:[innerWidth,innerHeight],report,apps:entries().map(e=>[e.name,e.id,present.has(e.id)]),timing:performance.timing.domContentLoadedEventEnd-performance.timing.navigationStart,focus:document.activeElement.textContent})",
-    ),
-  );
-  if (process.argv.includes("--interaction")) {
-    const before = await evaluate("document.activeElement.dataset.key");
-    await command("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "ArrowRight",
-      windowsVirtualKeyCode: 39,
-    });
-    await command("Input.dispatchKeyEvent", {
-      type: "keyUp",
-      key: "ArrowRight",
-      windowsVirtualKeyCode: 39,
-    });
-    assert.notEqual(
-      await evaluate("document.activeElement.dataset.key"),
-      before,
-    );
+  const action = process.argv[3];
+  if (action === "--clock") {
     console.log(
-      "Focus outline:",
-      await evaluate("getComputedStyle(document.activeElement).outlineStyle"),
-    );
-    console.log(
-      "Unknown app response:",
       await evaluate(
-        "service('launch',{id:'com.cleanos.missing.test'}).then(()=> 'unexpected success',e=>e.message)",
+        "({clock:prefs.clock, saved:localStorage.getItem(prefKey)!==null, visible:!document.querySelector('.clock').hidden})",
       ),
     );
+  } else if (action === "--toggle-clock") {
     console.log(
-      "Launch request:",
+      await evaluate(`(() => {
+      document.querySelector('[data-key="settings"]').onclick();
+      document.querySelector('[data-key="clock"]').onclick();
+      document.querySelector('[data-key="back"]').onclick();
+      return {clock:prefs.clock, persisted:readPrefs().clock};
+    })()`),
+    );
+  } else if (action === "--offline") {
+    const conditions = {
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    };
+    await command("Network.enable", {});
+    try {
+      await command("Network.emulateNetworkConditions", {
+        ...conditions,
+        offline: true,
+      });
+      const oldStart = await evaluate("performance.timing.navigationStart");
+      await command("Page.reload", { ignoreCache: true });
+      let ready = false;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        try {
+          ready = await evaluate(
+            `performance.timing.navigationStart > ${oldStart} && document.title==='CleanOS' && !navigator.onLine && !!document.querySelector('.hero button') && present.size>0`,
+          );
+          if (ready) break;
+        } catch {
+          /* The document changes during navigation. */
+        }
+      }
+      assert.ok(ready, "Offline dashboard failed to initialize");
+      console.log("Dashboard and installed shortcuts loaded offline.");
+      await evaluate("focusKey('settings')");
+      for (const [key, code, expectedPage, expectedFocus] of [
+        ["Enter", 13, "settings", "theme"],
+        ["ArrowRight", 39, "settings", "wall"],
+        ["BrowserBack", 461, "home", "settings"],
+      ]) {
+        for (const type of ["keyDown", "keyUp"])
+          await command("Input.dispatchKeyEvent", {
+            key,
+            type,
+            windowsVirtualKeyCode: code,
+          });
+        const state = await evaluate(
+          "({page,focus:document.activeElement.dataset.key})",
+        );
+        assert.deepEqual(state, { page: expectedPage, focus: expectedFocus });
+        console.log(key, state);
+      }
+      const point = await evaluate(
+        "(() => {const r=document.activeElement.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()",
+      );
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+        await command("Input.dispatchMouseEvent", {
+          type,
+          ...point,
+          button: type === "mouseMoved" ? "none" : "left",
+          clickCount: type === "mouseMoved" ? 0 : 1,
+        });
+      }
+      assert.equal(await evaluate("page"), "settings");
+      await evaluate("back()");
+      console.log("Inspector pointer opened Settings.");
+    } finally {
+      await command("Network.emulateNetworkConditions", {
+        ...conditions,
+        offline: false,
+      });
+      await command("Network.disable", {});
+    }
+  } else if (action === "--shortcut") {
+    const key = JSON.stringify(process.argv[4]);
+    console.log(
+      await evaluate(`(() => {
+      const tile=Array.from(document.querySelectorAll('.tile')).find(b=>b.dataset.brand===${key});
+      if (!tile || document.hidden) throw Error('Visible launcher tile required');
+      tile.onclick();
+      return {requested:tile.textContent};
+    })()`),
+    );
+  } else {
+    console.log(
       await evaluate(
-        "service('launch',{id:'com.webos.app.livetv'}).then(r=>r,e=>e.message)",
+        "({agent:navigator.userAgent,viewport:[innerWidth,innerHeight],report,apps:entries().map(e=>[e.name,e.id,present.has(e.id)]),timing:performance.timing.domContentLoadedEventEnd-performance.timing.navigationStart,focus:document.activeElement.textContent})",
       ),
     );
+    if (process.argv.includes("--interaction")) {
+      const before = await evaluate("document.activeElement.dataset.key");
+      await command("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "ArrowRight",
+        windowsVirtualKeyCode: 39,
+      });
+      await command("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        key: "ArrowRight",
+        windowsVirtualKeyCode: 39,
+      });
+      assert.notEqual(
+        await evaluate("document.activeElement.dataset.key"),
+        before,
+      );
+      console.log(
+        "Focus outline:",
+        await evaluate("getComputedStyle(document.activeElement).outlineStyle"),
+      );
+      console.log(
+        "Unknown app response:",
+        await evaluate(
+          "service('launch',{id:'com.cleanos.missing.test'}).then(()=> 'unexpected success',e=>e.message)",
+        ),
+      );
+      console.log(
+        "Launch request:",
+        await evaluate(
+          "service('launch',{id:'com.webos.app.livetv'}).then(r=>r,e=>e.message)",
+        ),
+      );
+    }
   }
 } finally {
   socket.close();

@@ -4,14 +4,14 @@
     "typescript": "5.9.3"
   },
   "name": "cleanos-launcher",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "dev": "npm run build && node scripts/dev.mjs",
     "build": "tsc && node -e \"require('node:fs').cpSync('public','dist',{recursive:true})\"",
     "test": "npm run build && node --test scripts/test.mjs",
     "package": "npm run build && ares-package dist",
-    "install:tv": "ares-install -d LGTV com.cleanos.launcher_1.0.0_all.ipk",
+    "install:tv": "ares-install -d LGTV com.cleanos.launcher_1.0.1_all.ipk",
     "launch:tv": "ares-launch -d LGTV com.cleanos.launcher",
     "inspect:tv": "ares-inspect -d LGTV --app com.cleanos.launcher",
     "uninstall:tv": "ares-install -d LGTV -r com.cleanos.launcher"
