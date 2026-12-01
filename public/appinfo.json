@@ -1,0 +1,12 @@
+{
+  "id": "com.cleanos.launcher",
+  "version": "1.0.0",
+  "vendor": "CleanOS",
+  "type": "web",
+  "main": "index.html",
+  "title": "CleanOS",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

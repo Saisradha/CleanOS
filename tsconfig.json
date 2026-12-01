@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": [
+      "DOM",
+      "DOM.Iterable",
+      "ES2017"
+    ],
+    "strict": true,
+    "module": "none",
+    "outFile": "dist/launcher.js",
+    "noEmitOnError": true
+  },
+  "files": [
+    "src/platform.ts",
+    "src/model.ts",
+    "src/ui.ts"
+  ]
+}
